@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#b45f06">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vendas da Padaria</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff8f0;color:#333}
+header{background:#b45f06;color:#fff;padding:14px;text-align:center;font-size:20px;font-weight:bold}
+nav{display:flex}
+nav button{flex:1;padding:14px;border:0;background:#f3d9b8;font-size:16px}
+nav button.ativo{background:#fff8f0;font-weight:bold;border-bottom:3px solid #b45f06}
+main{padding:12px;padding-bottom:90px}
+.aba{display:none}
+.aba.ativa{display:block}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prod{background:#fff;border:2px solid #e6c9a3;border-radius:12px;padding:14px 8px;text-align:center;font-size:16px}
+.prod small{display:block;color:#777;margin-top:4px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid #e6c9a3}
+.linha{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+input,select{width:100%;padding:12px;margin:6px 0;font-size:16px;border:1px solid #ccc;border-radius:8px}
+button.acao{background:#b45f06;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px}
+button.verm{background:#c0392b}
+button.peq{padding:8px 12px;font-size:14px}
+.barra{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #b45f06;padding:10px;display:flex;justify-content:space-between;align-items:center}
+.total{font-size:20px;font-weight:bold}
+</style>
+</head>
+<body>
+<header>Vendas da Padaria</header>
+<nav>
+<button id="nv" class="ativo" onclick="aba('venda')">Vender</button>
+<button id="np" onclick="aba('produtos')">Produtos</button>
+<button id="nr" onclick="aba('relatorio')">Vendas</button>
+</nav>
+<main>
+<div id="venda" class="aba ativa">
+<div class="grade" id="grade"></div>
+</div>
+<div id="produtos" class="aba">
+<div class="card">
+<b id="tituloForm">Novo produto</b>
+<input id="pNome" placeholder="Nome do produto">
+<input id="pPreco" type="number" step="0.01" placeholder="Preço (por unidade ou por quilo)">
+<select id="pTipo">
+<option value="un">Vendido por unidade</option>
+<option value="kg">Vendido por peso (preço por quilo)</option>
+</select>
+<button class="acao" onclick="salvarProduto()">Salvar</button>
+<button class="acao verm" id="cancelar" style="display:none" onclick="limparForm()">Cancelar</button>
+</div>
+<div id="listaProdutos"></div>
+</div>
+<div id="relatorio" class="aba">
+<div class="card">
+<b>Total de hoje</b>
+<div class="total" id="totalHoje">R$ 0,00</div>
+</div>
+<div class="card">
+<b>Total do mês</b>
+<div class="total" id="totalMes">R$ 0,00</div>
+</div>
+<div id="listaVendas"></div>
+</div>
+</main>
+<div class="barra" id="barra" style="display:none">
+<div>Carrinho: <span class="total" id="totalCarrinho">R$ 0,00</span></div>
+<div>
+<button class="acao verm peq" onclick="limparCarrinho()">Limpar</button>
+<button class="acao" onclick="finalizar()">Finalizar</button>
+</div>
+</div>
+<script>
+var produtos=JSON.parse(localStorage.getItem('produtos')||'null');
+if(!produtos){
+produtos=[
+{id:1,nome:'Pão francês',preco:0.8,tipo:'un'},
+{id:2,nome:'Pão de queijo',preco:4,tipo:'un'},
+{id:3,nome:'Sonho',preco:6,tipo:'un'},
+{id:4,nome:'Coxinha',preco:7,tipo:'un'},
+{id:5,nome:'Pão de forma',preco:9,tipo:'un'},
+{id:6,nome:'Refrigerante',preco:6,tipo:'un'},
+{id:7,nome:'Café',preco:4,tipo:'un'},
+{id:8,nome:'Fatia de bolo',preco:6,tipo:'un'},
+{id:9,nome:'Presunto',preco:50,tipo:'kg'},
+{id:10,nome:'Queijo',preco:60,tipo:'kg'}
+];
+salvar();
+}
+var vendas=JSON.parse(localStorage.getItem('vendas')||'[]');
+var carrinho=[];
+var editando=null;
+function salvar(){localStorage.setItem('produtos',JSON.stringify(produtos))}
+function salvarVendas(){localStorage.setItem('vendas',JSON.stringify(vendas))}
+function dinheiro(v){return 'R$ '+v.toFixed(2).replace('.',',')}
+function aba(n){
+['venda','produtos','relatorio'].forEach(function(a){document.getElementById(a).classList.toggle('ativa',a===n)});
+document.getElementById('nv').className=n==='venda'?'ativo':'';
+document.getElementById('np').className=n==='produtos'?'ativo':'';
+document.getElementById('nr').className=n==='relatorio'?'ativo':'';
+desenhar();
+}
+function desenhar(){
+var g=document.getElementById('grade');
+g.innerHTML='';
+produtos.forEach(function(p){
+var b=document.createElement('button');
+b.className='prod';
+b.innerHTML=p.nome+'<small>'+dinheiro(p.preco)+(p.tipo==='kg'?' / kg':'')+'</small>';
+b.onclick=function(){adicionar(p)};
+g.appendChild(b);
+});
+var l=document.getElementById('listaProdutos');
+l.innerHTML='';
+produtos.forEach(function(p){
+var d=document.createElement('div');
+d.className='card linha';
+d.innerHTML='<div><b>'+p.nome+'</b><br>'+dinheiro(p.preco)+(p.tipo==='kg'?' por quilo':' por unidade')+'</div>';
+var bx=document.createElement('div');
+var e=document.createElement('button');
+e.className='acao peq';e.textContent='Editar';
+e.onclick=function(){editar(p.id)};
+var x=document.createElement('button');
+x.className='acao verm peq';x.textContent='Apagar';
+x.onclick=function(){apagar(p.id)};
+bx.appendChild(e);bx.appendChild(document.createTextNode(' '));bx.appendChild(x);
+d.appendChild(bx);
+l.appendChild(d);
+});
+var hoje=new Date().toISOString().slice(0,10);
+var mes=hoje.slice(0,7);
+var th=0,tm=0;
+vendas.forEach(function(v){
+if(v.data.slice(0,10)===hoje)th+=v.total;
+if(v.data.slice(0,7)===mes)tm+=v.total;
+});
+document.getElementById('totalHoje').textContent=dinheiro(th);
+document.getElementById('totalMes').textContent=dinheiro(tm);
+var lv=document.getElementById('listaVendas');
+lv.innerHTML='';
+vendas.slice().reverse().slice(0,50).forEach(function(v){
+var d=document.createElement('div');
+d.className='card';
+var hora=new Date(v.data).toLocaleString('pt-BR');
+d.innerHTML='<b>'+dinheiro(v.total)+'</b> <small>'+hora+'</small><br>'+v.itens.map(function(i){return i.desc}).join(', ');
+lv.appendChild(d);
+});
+atualizarCarrinho();
+}
+function adicionar(p){
+if(p.tipo==='kg'){
+var g=prompt('Peso de '+p.nome+' em gramas:');
+if(!g)return;
+g=parseFloat(g.replace(',','.'));
+if(isNaN(g)||g<=0)return;
+carrinho.push({nome:p.nome,valor:p.preco*g/1000,desc:p.nome+' '+g+'g'});
+}else{
+var q=prompt('Quantidade de '+p.nome+':','1');
+if(!q)return;
+q=parseInt(q);
+if(isNaN(q)||q<=0)return;
+carrinho.push({nome:p.nome,valor:p.preco*q,desc:q+'x '+p.nome});
+}
+atualizarCarrinho();
+}
+function atualizarCarrinho(){
+var t=carrinho.reduce(function(s,i){return s+i.valor},0);
+document.getElementById('totalCarrinho').textContent=dinheiro(t);
+document.getElementById('barra').style.display=carrinho.length?'flex':'none';
+}
+function limparCarrinho(){carrinho=[];atualizarCarrinho()}
+function finalizar(){
+var t=carrinho.reduce(function(s,i){return s+i.valor},0);
+vendas.push({data:new Date().toISOString(),total:t,itens:carrinho});
+salvarVendas();
+carrinho=[];
+desenhar();
+alert('Venda registrada: '+dinheiro(t));
+}
+function salvarProduto(){
+var n=document.getElementById('pNome').value.trim();
+var pr=parseFloat(document.getElementById('pPreco').value);
+var t=document.getElementById('pTipo').value;
+if(!n||isNaN(pr))return alert('Preencha nome e preço');
+if(editando){
+produtos.forEach(function(p){if(p.id===editando){p.nome=n;p.preco=pr;p.tipo=t}});
+}else{
+produtos.push({id:Date.now(),nome:n,preco:pr,tipo:t});
+}
+salvar();limparForm();desenhar();
+}
+function editar(id){
+var p=produtos.filter(function(x){return x.id===id})[0];
+editando=id;
+document.getElementById('pNome').value=p.nome;
+document.getElementById('pPreco').value=p.preco;
+document.getElementById('pTipo').value=p.tipo;
+document.getElementById('tituloForm').textContent='Editando produto';
+document.getElementById('cancelar').style.display='block';
+window.scrollTo(0,0);
+}
+function limparForm(){
+editando=null;
+document.getElementById('pNome').value='';
+document.getElementById('pPreco').value='';
+document.getElementById('pTipo').value='un';
+document.getElementById('tituloForm').textContent='Novo produto';
+document.getElementById('cancelar').style.display='none';
+}
+function apagar(id){
+if(!confirm('Apagar este produto?'))return;
+produtos=produtos.filter(function(p){return p.id!==id});
+salvar();desenhar();
+}
+desenhar();
+</script>
+</body>
+</html>
